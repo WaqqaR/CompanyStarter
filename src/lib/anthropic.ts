@@ -14,5 +14,7 @@ export function getAnthropic(): Anthropic | null {
   return client;
 }
 
-export const CHAT_MODEL = process.env.ANTHROPIC_CHAT_MODEL || "claude-opus-4-7";
-export const VISION_MODEL = process.env.ANTHROPIC_VISION_MODEL || "claude-opus-4-7";
+// Sensible, cost-effective defaults. Override per-deployment via env if you want
+// a smaller/cheaper model (e.g. claude-haiku-4-5) or a larger one (claude-opus-4-7).
+export const CHAT_MODEL = process.env.ANTHROPIC_CHAT_MODEL || "claude-sonnet-4-6";
+export const VISION_MODEL = process.env.ANTHROPIC_VISION_MODEL || "claude-sonnet-4-6";

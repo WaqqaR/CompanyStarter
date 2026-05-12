@@ -9,10 +9,10 @@ One-stop platform for UK contractors & small companies. Four modules: **company 
 - Next.js 16 App Router, TypeScript, Tailwind v4 (`@theme` in `src/app/globals.css`, brand colours `brand-50…900`).
 - Prisma + **SQLite** for local dev (`file:./dev.db`). Schema is Postgres-portable; `Json` columns store text. Migrations in `prisma/migrations/`.
 - Auth.js v5 (`src/auth.ts`) — credentials provider, JWT sessions. **No middleware** — protect server components/route handlers with `requireUser()` / `currentUser()` from `src/lib/auth.ts`. The `(app)` route group layout already guards everything under it.
-- Anthropic SDK in `src/lib/anthropic.ts` — `getAnthropic()` returns `null` when `ANTHROPIC_API_KEY` is unset; **always handle that branch** (`aiEnabled` flag). Default model `claude-opus-4-7`, overridable via env.
+- Anthropic SDK in `src/lib/anthropic.ts` — `getAnthropic()` returns `null` when `ANTHROPIC_API_KEY` is unset; **always handle that branch** (`aiEnabled` flag). Default model `claude-sonnet-4-6`, overridable via env. The chat route (`api/assistant/chat`) sends the system prompt + last message with `cache_control: ephemeral` (prompt caching).
 - UI primitives in `src/components/ui/` (`Button`/`ButtonLink`, `Card*`, `Input`/`Textarea`/`Select`/`Field`, `Badge`). Use `cn()` from `src/lib/utils.ts`; money is stored in **pence** (`formatMoney`, `parsePence`).
 - Forms: server actions in each module's `actions.ts`. Interactive forms use `useActionState` in a `"use client"` form component returning `{ error?, fieldErrors? }`; non-interactive ones (`startFormationAction`, delete buttons) are plain `<form action={fn}>`. Server actions that succeed call `redirect()`.
-- External integrations are stubbed but isolated: `companies-house.ts`, `domains.ts` (`registerDomain`), `storage.ts` (local disk → swap for S3). Don't scatter integration logic into pages.
+- External integrations are stubbed but isolated: `companies-house.ts`, `domains.ts` (`registerDomain`), `storage.ts` (hybrid: R2/S3 when `R2_*`/`S3_ENDPOINT` env set, else local `./uploads`). Don't scatter integration logic into pages.
 
 ## Commands
 

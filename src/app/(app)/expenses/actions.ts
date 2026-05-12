@@ -66,7 +66,7 @@ export async function uploadReceiptAction(formData: FormData) {
   });
 
   const key = `${user.id}/${receipt.id}.${ext}`;
-  await saveFile(key, buffer);
+  await saveFile(key, buffer, mimeType);
   await prisma.receipt.update({
     where: { id: receipt.id },
     data: {

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import type Anthropic from "@anthropic-ai/sdk";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { getAnthropic, CHAT_MODEL } from "@/lib/anthropic";
@@ -80,6 +81,24 @@ export async function POST(req: Request) {
     );
   }
 
+  // Cache the (large, unchanging) system prompt, and put a cache breakpoint on
+  // the latest message so each turn extends a reusable prefix of the conversation.
+  // Cache writes are ~free to set up and turn into big input-token savings on
+  // repeat turns within the 5-minute cache window.
+  const system: Anthropic.TextBlockParam[] = [
+    { type: "text", text: ASSISTANT_SYSTEM_PROMPT, cache_control: { type: "ephemeral" } },
+  ];
+  const messages: Anthropic.MessageParam[] = history.map((m, i) =>
+    i === history.length - 1
+      ? {
+          role: m.role,
+          content: [
+            { type: "text", text: m.content, cache_control: { type: "ephemeral" } },
+          ],
+        }
+      : { role: m.role, content: m.content },
+  );
+
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       let full = "";
@@ -87,8 +106,8 @@ export async function POST(req: Request) {
         const messageStream = anthropic.messages.stream({
           model: CHAT_MODEL,
           max_tokens: 1500,
-          system: ASSISTANT_SYSTEM_PROMPT,
-          messages: history,
+          system,
+          messages,
         });
         for await (const event of messageStream) {
           if (

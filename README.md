@@ -14,7 +14,8 @@ A one-stop platform for UK independent contractors and small companies:
 - **Next.js 16** (App Router) + **TypeScript** + **Tailwind CSS v4**
 - **Prisma** ORM — **SQLite** by default for zero-setup local dev (one-line switch to PostgreSQL — see below)
 - **Auth.js (NextAuth v5)** — email/password credentials, JWT sessions
-- **Anthropic Claude** — powers the assistant (streaming chat) and receipt OCR (vision → structured data). The app degrades gracefully when no API key is set.
+- **Anthropic Claude** — powers the assistant (streaming chat, with prompt caching) and receipt OCR (vision → structured data). Defaults to `claude-sonnet-4-6`; degrades gracefully when no API key is set.
+- **File storage** — local disk in dev; Cloudflare R2 / any S3-compatible bucket in production (zero code changes — just set env vars).
 
 ## Getting started
 
@@ -45,9 +46,10 @@ See `.env.example`. The important ones:
 | `DATABASE_URL` | yes | DB connection. Default `file:./dev.db` (SQLite). |
 | `AUTH_SECRET` | yes | Signs session JWTs. Generate with `npx auth secret`. |
 | `ANTHROPIC_API_KEY` | no | Enables the AI assistant and receipt extraction. Without it, the assistant replies with GOV.UK pointers and receipts are stored for manual entry. |
-| `ANTHROPIC_CHAT_MODEL` / `ANTHROPIC_VISION_MODEL` | no | Override the Claude models used. |
+| `ANTHROPIC_CHAT_MODEL` / `ANTHROPIC_VISION_MODEL` | no | Override the Claude models. Default `claude-sonnet-4-6` (cheaper: `claude-haiku-4-5`; stronger: `claude-opus-4-7`). |
 | `COMPANIES_HOUSE_API_KEY` | no | Enables live company-name availability checks. Falls back to a local heuristic. |
 | `DOMAIN_REGISTRAR*` | no | Hook up a real registrar. Falls back to simulated availability/pricing. |
+| `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (or `S3_ENDPOINT`) | for serverless | Store receipts in Cloudflare R2 / S3. If unset, files go to `./uploads` on local disk — fine for a VPS, **not** for Vercel/Netlify (ephemeral disk). |
 
 ## Useful scripts
 
@@ -113,11 +115,11 @@ src/
     company-wizard.ts   wizard step metadata + types
     domains.ts          domain search/pricing simulation + registrar hook
     expenses.ts         expense categories + Claude-vision extraction
-    storage.ts          local file store for receipts (./uploads)
+    storage.ts          receipt storage — R2/S3 when configured, else local ./uploads
   auth.ts               NextAuth config (credentials, JWT)
   types/next-auth.d.ts  session/jwt type augmentation
 prisma/schema.prisma    data model (User, CompanyFormation, DomainPurchase, Conversation, Message, Expense, Receipt)
-uploads/                uploaded receipt files (gitignored)
+uploads/                uploaded receipt files in local-disk mode (gitignored)
 ```
 
 ## Extending
@@ -126,8 +128,13 @@ The integration points are deliberately isolated so you can make them real witho
 
 - **Companies House** — `src/lib/companies-house.ts` (`checkCompanyName`) already calls the live search API when `COMPANIES_HOUSE_API_KEY` is set; add the incorporation submission call in `submitFormationAction` (`src/app/(app)/company/actions.ts`).
 - **Domain registrar** — implement `registerDomain` (and an availability lookup) in `src/lib/domains.ts`.
-- **AI** — swap models via env vars, or change the prompts in `src/lib/assistant.ts` / the extraction tool schema in `src/lib/expenses.ts`.
-- **File storage** — `src/lib/storage.ts` is a thin local-disk implementation; replace it with S3/R2/Blob and nothing else changes.
+- **AI** — swap models via env vars, change the prompts in `src/lib/assistant.ts`, or adjust the extraction tool schema in `src/lib/expenses.ts`. The chat call already uses prompt caching for the system prompt + conversation prefix.
+- **File storage** — `src/lib/storage.ts` already speaks S3; set the `R2_*` (or `S3_ENDPOINT`) env vars to switch from local disk to R2/S3/MinIO with no code changes. To swap to Vercel Blob etc., reimplement `saveFile`/`readFileByKey`/`deleteFile` there.
+
+## Deploying
+
+- **Vercel / Netlify / other serverless:** set `DATABASE_URL` (a hosted Postgres — Neon/Supabase), `AUTH_SECRET`, `ANTHROPIC_API_KEY`, and the `R2_*` storage vars (the local-disk fallback won't survive between requests). Switch the Prisma provider to `postgresql` (see above) before the first deploy.
+- **A VPS / single server:** local-disk storage is fine; you can keep SQLite for small scale or run the bundled Postgres.
 
 ## Notes & limitations
 
