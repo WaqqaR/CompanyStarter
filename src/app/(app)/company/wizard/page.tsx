@@ -8,7 +8,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/page-header";
 import { SIC_CODES, sicLabel } from "@/lib/companies-house";
-import { WIZARD_STEPS, parseDirectors, parseShareholders } from "@/lib/company-wizard";
+import { STEP, WIZARD_STEPS, parseDirectors, parseShareholders } from "@/lib/company-wizard";
+import { idDocumentLabel, kycStatusLabel, parseKycData } from "@/lib/kyc";
 import { cn, formatMoney } from "@/lib/utils";
 import {
   NameStepForm,
@@ -16,6 +17,7 @@ import {
   DirectorStepForm,
   SharesStepForm,
   ActivitiesStepForm,
+  IdentityStepForm,
   SubmitForm,
 } from "./step-forms";
 
@@ -40,6 +42,7 @@ export default async function WizardPage({
   const directors = parseDirectors(formation.directors);
   const shareholders = parseShareholders(formation.shareholders);
   const selectedSic = formation.sicCodes ? formation.sicCodes.split(",").filter(Boolean) : [];
+  const kyc = parseKycData(formation.kycData);
   const director = directors[0] ?? {
     fullName: user.name ?? "",
     dateOfBirth: "",
@@ -59,7 +62,7 @@ export default async function WizardPage({
     <div>
       <PageHeader
         title="Form your limited company"
-        description="Six quick steps. Your progress is saved automatically."
+        description="Step by step — your progress is saved automatically."
         actions={
           <Link href="/company" className="text-sm text-slate-500 hover:text-slate-900">
             ← Back to company
@@ -121,7 +124,7 @@ export default async function WizardPage({
             <CardDescription>{WIZARD_STEPS[step].blurb}</CardDescription>
           </CardHeader>
           <CardContent>
-            {step === 0 && (
+            {step === STEP.name && (
               <NameStepForm
                 formationId={formation.id}
                 proposedName={formation.proposedName}
@@ -129,7 +132,7 @@ export default async function WizardPage({
                 checked={checked === "1"}
               />
             )}
-            {step === 1 && (
+            {step === STEP.office && (
               <OfficeStepForm
                 formationId={formation.id}
                 line1={formation.registeredOfficeLine1 ?? ""}
@@ -138,8 +141,10 @@ export default async function WizardPage({
                 postcode={formation.registeredOfficePostcode ?? ""}
               />
             )}
-            {step === 2 && <DirectorStepForm formationId={formation.id} director={director} />}
-            {step === 3 && (
+            {step === STEP.director && (
+              <DirectorStepForm formationId={formation.id} director={director} />
+            )}
+            {step === STEP.shares && (
               <SharesStepForm
                 formationId={formation.id}
                 shareholderName={shareholders[0]?.fullName ?? director.fullName}
@@ -147,11 +152,24 @@ export default async function WizardPage({
                 nominalValue={(nominalValuePence / 100).toFixed(2)}
               />
             )}
-            {step === 4 && (
+            {step === STEP.activities && (
               <ActivitiesStepForm formationId={formation.id} options={SIC_CODES} selected={selectedSic} />
             )}
-            {step === 5 && (
+            {step === STEP.identity && (
+              <IdentityStepForm
+                formationId={formation.id}
+                applicantName={kyc?.applicantName ?? director.fullName}
+                documentType={kyc?.documentType ?? ""}
+                documentNumber={kyc?.documentNumber ?? ""}
+                documentExpiry={kyc?.documentExpiry ?? ""}
+                hasDocument={Boolean(kyc?.documentKey)}
+                documentFileName={kyc?.documentFileName ?? ""}
+                alreadyVerified={formation.kycStatus === "verified"}
+              />
+            )}
+            {step === STEP.review && (
               <ReviewStep
+                formationId={formation.id}
                 formation={{
                   proposedName: formation.proposedName,
                   office: [
@@ -166,8 +184,9 @@ export default async function WizardPage({
                   shareholders,
                   shareCapital: formation.shareCapital ?? 0,
                   sicCodes: selectedSic,
+                  kycStatus: formation.kycStatus,
+                  kyc,
                 }}
-                formationId={formation.id}
               />
             )}
           </CardContent>
@@ -189,14 +208,22 @@ function ReviewStep({
     shareholders: { fullName: string; shares: number }[];
     shareCapital: number;
     sicCodes: string[];
+    kycStatus: string;
+    kyc: ReturnType<typeof parseKycData>;
   };
 }) {
+  const kycOk = ["verified", "submitted"].includes(formation.kycStatus);
   const complete =
     Boolean(formation.proposedName) &&
     Boolean(formation.office) &&
     Boolean(formation.director) &&
     formation.shareCapital > 0 &&
-    formation.sicCodes.length > 0;
+    formation.sicCodes.length > 0 &&
+    kycOk;
+
+  const identityValue = formation.kyc
+    ? `${kycStatusLabel(formation.kycStatus)} · ${formation.kyc.applicantName} · ${idDocumentLabel(formation.kyc.documentType)}${formation.kyc.providerReference ? ` · ${formation.kyc.providerReference}` : ""}`
+    : "Not done";
 
   const rows: { label: string; value: React.ReactNode }[] = [
     { label: "Company name", value: formation.proposedName || "—" },
@@ -223,6 +250,24 @@ function ReviewStep({
           ? formation.sicCodes.map((c) => `${c} — ${sicLabel(c)}`).join("; ")
           : "—",
     },
+    {
+      label: "Identity check",
+      value: (
+        <span className="flex flex-wrap items-center gap-2">
+          <span>{identityValue}</span>
+          {formation.kyc?.documentKey && (
+            <a
+              href={`/api/kyc-documents/${formationId}`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-brand-600 hover:underline"
+            >
+              view document
+            </a>
+          )}
+        </span>
+      ),
+    },
   ];
 
   return (
@@ -236,7 +281,11 @@ function ReviewStep({
         ))}
       </dl>
       {!complete && (
-        <Badge tone="amber">Some details are still missing — go back and complete each step.</Badge>
+        <Badge tone="amber">
+          {kycOk
+            ? "Some details are still missing — go back and complete each step."
+            : "Identity verification is required before you can submit — complete the previous step."}
+        </Badge>
       )}
       <SubmitForm formationId={formationId} disabled={!complete} />
     </div>

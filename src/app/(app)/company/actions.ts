@@ -8,11 +8,24 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { checkCompanyName, normaliseCompanyName, SIC_CODES } from "@/lib/companies-house";
 import {
+  STEP,
   STEP_COUNT,
   type Director,
   type Shareholder,
   type WizardActionState,
 } from "@/lib/company-wizard";
+import {
+  isIdDocumentType,
+  verifyIdentity,
+  type IdDocumentType,
+  type KycData,
+} from "@/lib/kyc";
+import {
+  ACCEPTED_RECEIPT_MIME,
+  MAX_RECEIPT_BYTES,
+  extensionForMime,
+  saveFile,
+} from "@/lib/storage";
 import { parsePence } from "@/lib/utils";
 
 async function getOwnedFormation(formationId: string, userId: string) {
@@ -266,13 +279,92 @@ export async function saveActivitiesStep(
     where: { id: formationId },
     data: {
       sicCodes: selected.join(","),
-      currentStep: advancedStep(formation.currentStep, 4),
+      currentStep: advancedStep(formation.currentStep, STEP.activities),
     },
   });
-  redirect(`/company/wizard?id=${formationId}&step=5`);
+  redirect(`/company/wizard?id=${formationId}&step=${STEP.identity}`);
 }
 
-// --- step 5: submit -------------------------------------------------------
+// --- step 5: identity verification (KYC / AML) ---------------------------
+
+export async function saveIdentityStep(
+  _prev: WizardActionState,
+  formData: FormData,
+): Promise<WizardActionState> {
+  const user = await requireUser();
+  const formationId = String(formData.get("formationId") ?? "");
+  const formation = await getOwnedFormation(formationId, user.id);
+
+  const documentType = String(formData.get("documentType") ?? "").trim();
+  if (!isIdDocumentType(documentType)) {
+    return { fieldErrors: { documentType: "Choose a document type." } };
+  }
+  const docType: IdDocumentType = documentType;
+
+  const applicantName = String(formData.get("applicantName") ?? "").trim();
+  const documentNumber = String(formData.get("documentNumber") ?? "").trim();
+  const documentExpiry = String(formData.get("documentExpiry") ?? "").trim();
+  const consent = ["on", "true", "1"].includes(String(formData.get("consent") ?? ""));
+
+  const fieldErrors: Record<string, string> = {};
+  if (!applicantName) fieldErrors.applicantName = "Enter the applicant's full legal name.";
+  if (!documentNumber) fieldErrors.documentNumber = "Enter the document number.";
+  if (documentExpiry && !/^\d{4}-\d{2}-\d{2}$/.test(documentExpiry)) {
+    fieldErrors.documentExpiry = "Enter a valid expiry date (or leave blank).";
+  }
+  if (Object.keys(fieldErrors).length > 0) return { fieldErrors };
+  if (!consent) return { error: "Please confirm the declaration to continue." };
+
+  // Optional: a copy of the ID document.
+  let documentKey: string | null = null;
+  let documentFileName: string | null = null;
+  const file = formData.get("identityDocument");
+  if (file instanceof File && file.size > 0) {
+    if (file.size > MAX_RECEIPT_BYTES) {
+      return { error: `That file is too large (max ${Math.round(MAX_RECEIPT_BYTES / (1024 * 1024))} MB).` };
+    }
+    const mime = file.type || "application/octet-stream";
+    if (!ACCEPTED_RECEIPT_MIME.includes(mime)) {
+      return { error: "Upload a JPG, PNG, WEBP, HEIC or PDF." };
+    }
+    const ext = extensionForMime(mime);
+    documentKey = `kyc/${user.id}/${formationId}.${ext}`;
+    documentFileName = file.name || `identity.${ext}`;
+    await saveFile(documentKey, Buffer.from(await file.arrayBuffer()), mime);
+  }
+
+  let result;
+  try {
+    result = await verifyIdentity({ applicantName, documentType: docType, documentNumber });
+  } catch (err) {
+    console.error("identity verification failed", err);
+    return { error: "Couldn't complete the identity check just now. Please try again." };
+  }
+
+  const kycData: KycData = {
+    applicantName,
+    documentType: docType,
+    documentNumber,
+    documentExpiry: documentExpiry || null,
+    documentKey,
+    documentFileName,
+    providerReference: result.reference,
+    declaredAt: new Date().toISOString(),
+  };
+
+  await prisma.companyFormation.update({
+    where: { id: formationId },
+    data: {
+      kycStatus: result.status,
+      kycData: kycData as unknown as Prisma.InputJsonValue,
+      kycSubmittedAt: new Date(),
+      currentStep: advancedStep(formation.currentStep, STEP.identity),
+    },
+  });
+  redirect(`/company/wizard?id=${formationId}&step=${STEP.review}`);
+}
+
+// --- step 6: submit -------------------------------------------------------
 
 export async function submitFormationAction(
   _prev: WizardActionState,
@@ -290,12 +382,14 @@ export async function submitFormationAction(
   if (directors.length === 0) missing.push("a director");
   if (!formation.shareCapital) missing.push("shares");
   if (!formation.sicCodes) missing.push("business activities");
+  if (!["verified", "submitted"].includes(formation.kycStatus)) missing.push("identity verification");
   if (missing.length > 0) {
     return { error: `Please complete: ${missing.join(", ")}.` };
   }
 
-  // In production this would call the Companies House incorporation API. Here we
-  // simulate acceptance and assign a placeholder company number.
+  // In production this would call the Companies House incorporation API (you'd
+  // need to be a registered ACSP and AML-supervised to do so). Here we simulate
+  // acceptance and assign a placeholder company number.
   const companyNumber = String(10_000_000 + Math.floor(Math.random() * 89_999_999));
   await prisma.companyFormation.update({
     where: { id: formationId },

@@ -6,10 +6,21 @@ export const WIZARD_STEPS = [
   { key: "director", title: "Director", blurb: "At least one director is required." },
   { key: "shares", title: "Shares", blurb: "Set your share capital and shareholders." },
   { key: "activities", title: "Business activities", blurb: "Pick SIC codes describing what you do." },
+  { key: "identity", title: "Identity check", blurb: "Verify the applicant's identity (AML / Companies House IDV)." },
   { key: "review", title: "Review & submit", blurb: "Check everything and submit your incorporation." },
 ] as const;
 
 export const STEP_COUNT = WIZARD_STEPS.length;
+/** 0-indexed positions, so the wizard code reads clearly. */
+export const STEP = {
+  name: 0,
+  office: 1,
+  director: 2,
+  shares: 3,
+  activities: 4,
+  identity: 5,
+  review: 6,
+} as const;
 
 export type Director = {
   fullName: string;

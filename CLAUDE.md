@@ -12,7 +12,7 @@ One-stop platform for UK contractors & small companies. Four modules: **company 
 - Anthropic SDK in `src/lib/anthropic.ts` — `getAnthropic()` returns `null` when `ANTHROPIC_API_KEY` is unset; **always handle that branch** (`aiEnabled` flag). Default model `claude-sonnet-4-6`, overridable via env. The chat route (`api/assistant/chat`) sends the system prompt + last message with `cache_control: ephemeral` (prompt caching).
 - UI primitives in `src/components/ui/` (`Button`/`ButtonLink`, `Card*`, `Input`/`Textarea`/`Select`/`Field`, `Badge`). Use `cn()` from `src/lib/utils.ts`; money is stored in **pence** (`formatMoney`, `parsePence`).
 - Forms: server actions in each module's `actions.ts`. Interactive forms use `useActionState` in a `"use client"` form component returning `{ error?, fieldErrors? }`; non-interactive ones (`startFormationAction`, delete buttons) are plain `<form action={fn}>`. Server actions that succeed call `redirect()`.
-- External integrations are stubbed but isolated: `companies-house.ts`, `domains.ts` (`registerDomain`), `storage.ts` (hybrid: R2/S3 when `R2_*`/`S3_ENDPOINT` env set, else local `./uploads`). Don't scatter integration logic into pages.
+- External integrations are stubbed but isolated: `companies-house.ts`, `kyc.ts` (`verifyIdentity` — wizard step 5; stub returns "verified", real provider via `KYC_PROVIDER`/`KYC_API_KEY`), `domains.ts` (`registerDomain`), `storage.ts` (hybrid: R2/S3 when `R2_*`/`S3_ENDPOINT` env set, else local `./uploads`). Don't scatter integration logic into pages. Wizard steps: see `STEP` in `company-wizard.ts` (name, office, director, shares, activities, identity, review).
 
 ## Commands
 

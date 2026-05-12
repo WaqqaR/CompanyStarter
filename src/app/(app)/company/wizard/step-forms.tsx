@@ -1,16 +1,19 @@
 "use client";
 
 import { useActionState } from "react";
+import { ShieldCheck } from "lucide-react";
 import {
   saveNameStep,
   saveOfficeStep,
   saveDirectorStep,
   saveSharesStep,
   saveActivitiesStep,
+  saveIdentityStep,
   submitFormationAction,
 } from "../actions";
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/input";
+import { Field, Input, Select } from "@/components/ui/input";
+import { ID_DOCUMENT_TYPES } from "@/lib/kyc";
 import type { WizardActionState } from "@/lib/company-wizard";
 
 function ErrorBanner({ message }: { message?: string }) {
@@ -257,7 +260,111 @@ export function ActivitiesStepForm({
   );
 }
 
-// --- Step 5: review & submit ---------------------------------------------
+// --- Step 5: identity verification (KYC / AML) ---------------------------
+
+export function IdentityStepForm({
+  formationId,
+  applicantName,
+  documentType,
+  documentNumber,
+  documentExpiry,
+  hasDocument,
+  documentFileName,
+  alreadyVerified,
+}: {
+  formationId: string;
+  applicantName: string;
+  documentType: string;
+  documentNumber: string;
+  documentExpiry: string;
+  hasDocument: boolean;
+  documentFileName: string;
+  alreadyVerified: boolean;
+}) {
+  const [state, action, pending] = useActionState(saveIdentityStep, emptyState);
+  const fe = state.fieldErrors ?? {};
+  return (
+    <form action={action} className="space-y-4">
+      <input type="hidden" name="formationId" value={formationId} />
+      <ErrorBanner message={state.error} />
+
+      <div className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" />
+        <p>
+          To incorporate a company, the applicant&apos;s identity must be verified (Companies House
+          IDV / AML rules). In production this is run through an identity-verification provider — here
+          we record the details and simulate a successful check.
+        </p>
+      </div>
+
+      {alreadyVerified && (
+        <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
+          Identity already verified for this application — submit again to update it.
+        </p>
+      )}
+
+      <Field label="Applicant's full legal name" htmlFor="applicantName" error={fe.applicantName}>
+        <Input id="applicantName" name="applicantName" defaultValue={applicantName} required />
+      </Field>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Identity document" htmlFor="documentType" error={fe.documentType}>
+          <Select id="documentType" name="documentType" defaultValue={documentType || "passport"}>
+            {ID_DOCUMENT_TYPES.map((d) => (
+              <option key={d.value} value={d.value}>
+                {d.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Document number" htmlFor="documentNumber" error={fe.documentNumber}>
+          <Input id="documentNumber" name="documentNumber" defaultValue={documentNumber} required />
+        </Field>
+      </div>
+
+      <Field
+        label="Document expiry date (optional)"
+        htmlFor="documentExpiry"
+        error={fe.documentExpiry}
+      >
+        <Input id="documentExpiry" name="documentExpiry" type="date" defaultValue={documentExpiry} />
+      </Field>
+
+      <Field
+        label="Upload a copy of the document (optional)"
+        htmlFor="identityDocument"
+        hint={hasDocument ? `On file: ${documentFileName || "document"} — upload again to replace.` : "JPG, PNG, WEBP, HEIC or PDF."}
+      >
+        <input
+          id="identityDocument"
+          type="file"
+          name="identityDocument"
+          accept="image/jpeg,image/png,image/webp,image/gif,image/heic,application/pdf"
+          className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white hover:file:bg-slate-700"
+        />
+      </Field>
+
+      <label className="flex items-start gap-3 text-sm text-slate-600">
+        <input
+          type="checkbox"
+          name="consent"
+          value="1"
+          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-400"
+        />
+        <span>
+          I confirm the information above is accurate and consent to identity / anti-money-laundering
+          checks being carried out in connection with this company formation.
+        </span>
+      </label>
+
+      <Button type="submit" disabled={pending}>
+        {pending ? "Verifying…" : "Verify & continue"}
+      </Button>
+    </form>
+  );
+}
+
+// --- Step 6: review & submit ---------------------------------------------
 
 export function SubmitForm({ formationId, disabled }: { formationId: string; disabled?: boolean }) {
   const [state, action, pending] = useActionState(submitFormationAction, emptyState);

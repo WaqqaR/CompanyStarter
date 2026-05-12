@@ -57,6 +57,12 @@ model CompanyFormation {
   directors    Json?   // [{ name, dob, address, occupation, ... }]
   shareholders Json?   // [{ name, shares, sharePercentage }]
 
+  // Identity verification / AML (the platform acting as a TCSP/ACSP would run
+  // real KYC here via an IDV provider — see src/lib/kyc.ts).
+  kycStatus      String    @default("pending") // pending | submitted | verified | rejected
+  kycData        Json?     // { applicantName, documentType, documentNumber, documentKey, providerReference, ... }
+  kycSubmittedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }

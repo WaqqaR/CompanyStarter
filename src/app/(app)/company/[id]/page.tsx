@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { sicLabel } from "@/lib/companies-house";
 import { parseDirectors, parseShareholders, WIZARD_STEPS } from "@/lib/company-wizard";
+import { idDocumentLabel, kycStatusLabel, parseKycData } from "@/lib/kyc";
 import { formatMoney } from "@/lib/utils";
 import { deleteFormationAction } from "../actions";
 
@@ -36,6 +37,7 @@ export default async function FormationDetailPage({
   const directors = parseDirectors(formation.directors);
   const shareholders = parseShareholders(formation.shareholders);
   const sic = formation.sicCodes ? formation.sicCodes.split(",").filter(Boolean) : [];
+  const kyc = parseKycData(formation.kycData);
   const office = [
     formation.registeredOfficeLine1,
     formation.registeredOfficeLine2,
@@ -65,6 +67,28 @@ export default async function FormationDetailPage({
     {
       label: "Business activities",
       value: sic.length ? sic.map((c) => `${c} — ${sicLabel(c)}`).join("; ") : "—",
+    },
+    {
+      label: "Identity check",
+      value: (
+        <span className="flex flex-wrap items-center gap-2">
+          <span>
+            {kycStatusLabel(formation.kycStatus)}
+            {kyc ? ` · ${kyc.applicantName} · ${idDocumentLabel(kyc.documentType)}` : ""}
+            {kyc?.providerReference ? ` · ${kyc.providerReference}` : ""}
+          </span>
+          {kyc?.documentKey && (
+            <a
+              href={`/api/kyc-documents/${formation.id}`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-brand-600 hover:underline"
+            >
+              view document
+            </a>
+          )}
+        </span>
+      ),
     },
   ];
 
