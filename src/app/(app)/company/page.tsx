@@ -1,28 +1,21 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Building2, CheckCircle2, FileText } from "lucide-react";
+import { Building2, FileText, Plus, ChevronRight } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { sicLabel } from "@/lib/companies-house";
-import { WIZARD_STEPS, parseDirectors, parseShareholders } from "@/lib/company-wizard";
-import { formatMoney } from "@/lib/utils";
+import { WIZARD_STEPS } from "@/lib/company-wizard";
+import { formatDate } from "@/lib/utils";
 import { startFormationAction, deleteFormationAction } from "./actions";
 
 export const metadata: Metadata = { title: "Company formation" };
 
-export default async function CompanyPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ submitted?: string }>;
-}) {
+export default async function CompanyPage() {
   const user = await requireUser();
-  const { submitted } = await searchParams;
-
-  const formation = await prisma.companyFormation.findFirst({
+  const formations = await prisma.companyFormation.findMany({
     where: { userId: user.id },
     orderBy: { updatedAt: "desc" },
   });
@@ -31,39 +24,114 @@ export default async function CompanyPage({
     <div>
       <PageHeader
         title="Company formation"
-        description="Register a UK private limited company — guided, step by step."
+        description="Register UK private limited companies — guided, step by step."
+        actions={
+          formations.length > 0 ? (
+            <form action={startFormationAction}>
+              <Button type="submit">
+                <Plus className="h-4 w-4" />
+                Start a new company
+              </Button>
+            </form>
+          ) : undefined
+        }
       />
 
-      {submitted === "1" && (
-        <div className="mb-6 flex items-start gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
-          <div>
-            <p className="font-medium">Incorporation submitted</p>
-            <p>We&apos;ve recorded your submission. In a live deployment Companies House would confirm registration shortly.</p>
-          </div>
+      {formations.length === 0 ? (
+        <StartCard />
+      ) : (
+        <div className="space-y-3">
+          {formations.map((f) => (
+            <FormationRow key={f.id} formation={f} />
+          ))}
         </div>
       )}
+    </div>
+  );
+}
 
-      {!formation && <StartCard />}
+function FormationRow({
+  formation,
+}: {
+  formation: {
+    id: string;
+    proposedName: string;
+    status: string;
+    companyNumber: string | null;
+    currentStep: number;
+    updatedAt: Date;
+  };
+}) {
+  const isDraft = formation.status === "draft";
+  const total = WIZARD_STEPS.length;
+  const done = Math.min(formation.currentStep, total);
+  const pct = Math.round((done / total) * 100);
+  const href = isDraft
+    ? `/company/wizard?id=${formation.id}&step=${Math.min(formation.currentStep, total - 1)}`
+    : `/company/${formation.id}`;
 
-      {formation?.status === "draft" && <DraftCard formation={formation} />}
+  return (
+    <Card className="transition-shadow hover:shadow-md">
+      <CardContent className="flex flex-wrap items-center gap-4 p-5">
+        <span
+          className={`grid h-11 w-11 shrink-0 place-items-center rounded-lg ${
+            isDraft ? "bg-amber-50 text-amber-700" : "bg-green-100 text-green-700"
+          }`}
+        >
+          {isDraft ? <Building2 className="h-5 w-5" /> : <FileText className="h-5 w-5" />}
+        </span>
 
-      {formation && formation.status !== "draft" && <RegisteredCard formation={formation} />}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href={href} className="font-semibold text-slate-900 hover:underline">
+              {formation.proposedName || "Untitled company"}
+            </Link>
+            {isDraft ? (
+              <Badge tone="amber">Draft</Badge>
+            ) : (
+              <Badge tone="green">{formation.status === "submitted" ? "Submitted" : "Registered"}</Badge>
+            )}
+            {formation.companyNumber && (
+              <span className="text-xs text-slate-400">No. {formation.companyNumber}</span>
+            )}
+          </div>
+          {isDraft ? (
+            <div className="mt-2 max-w-xs">
+              <div className="mb-1 flex justify-between text-xs text-slate-500">
+                <span>{WIZARD_STEPS[Math.min(formation.currentStep, total - 1)].title}</span>
+                <span>
+                  {done}/{total}
+                </span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+                <div className="h-full rounded-full bg-brand-600" style={{ width: `${pct}%` }} />
+              </div>
+            </div>
+          ) : (
+            <p className="mt-0.5 text-xs text-slate-400">Updated {formatDate(formation.updatedAt)}</p>
+          )}
+        </div>
 
-      {formation && (
-        <div className="mt-6">
+        <div className="flex items-center gap-2">
+          <Link href={href}>
+            <Button size="sm" variant={isDraft ? "primary" : "outline"}>
+              {isDraft ? "Continue" : "View"}
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </Link>
           <form action={deleteFormationAction}>
             <input type="hidden" name="formationId" value={formation.id} />
             <button
               type="submit"
-              className="text-xs text-slate-400 underline-offset-2 hover:text-red-600 hover:underline"
+              title="Discard"
+              className="rounded-md px-2 py-1 text-xs text-slate-400 hover:text-red-600"
             >
-              Discard this {formation.status === "draft" ? "draft" : "record"} and start over
+              Discard
             </button>
           </form>
         </div>
-      )}
-    </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -76,8 +144,8 @@ function StartCard() {
             <Building2 className="h-5 w-5" />
           </span>
           <div>
-            <CardTitle>Start your company formation</CardTitle>
-            <CardDescription>Takes about 5 minutes — you can come back any time.</CardDescription>
+            <CardTitle>Start your first company formation</CardTitle>
+            <CardDescription>Takes about 5 minutes — you can come back any time, and you can run several.</CardDescription>
           </div>
         </div>
       </CardHeader>
@@ -100,133 +168,6 @@ function StartCard() {
             Start formation
           </Button>
         </form>
-      </CardContent>
-    </Card>
-  );
-}
-
-function DraftCard({
-  formation,
-}: {
-  formation: { id: string; proposedName: string; currentStep: number; nameAvailable: boolean | null };
-}) {
-  const total = WIZARD_STEPS.length;
-  const done = Math.min(formation.currentStep, total);
-  const pct = Math.round((done / total) * 100);
-  return (
-    <Card>
-      <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <CardTitle>{formation.proposedName || "Untitled company"}</CardTitle>
-            <CardDescription>Draft formation — pick up where you left off.</CardDescription>
-          </div>
-          <Badge tone="amber">In progress</Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        <div>
-          <div className="mb-1.5 flex justify-between text-xs text-slate-500">
-            <span>Progress</span>
-            <span>
-              {done}/{total} steps
-            </span>
-          </div>
-          <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-            <div className="h-full rounded-full bg-brand-600" style={{ width: `${pct}%` }} />
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2 text-xs text-slate-500">
-          <span>Next: {WIZARD_STEPS[Math.min(formation.currentStep, total - 1)].title}</span>
-        </div>
-        <Link href={`/company/wizard?id=${formation.id}&step=${Math.min(formation.currentStep, total - 1)}`}>
-          <Button size="lg">Continue formation</Button>
-        </Link>
-      </CardContent>
-    </Card>
-  );
-}
-
-function RegisteredCard({
-  formation,
-}: {
-  formation: {
-    id: string;
-    proposedName: string;
-    status: string;
-    companyNumber: string | null;
-    registeredOfficeLine1: string | null;
-    registeredOfficeLine2: string | null;
-    registeredOfficeCity: string | null;
-    registeredOfficePostcode: string | null;
-    sicCodes: string;
-    shareCapital: number | null;
-    directors: unknown;
-    shareholders: unknown;
-    createdAt: Date;
-  };
-}) {
-  const directors = parseDirectors(formation.directors);
-  const shareholders = parseShareholders(formation.shareholders);
-  const sic = formation.sicCodes ? formation.sicCodes.split(",").filter(Boolean) : [];
-  const office = [
-    formation.registeredOfficeLine1,
-    formation.registeredOfficeLine2,
-    formation.registeredOfficeCity,
-    formation.registeredOfficePostcode,
-  ]
-    .filter(Boolean)
-    .join(", ");
-
-  const rows: { label: string; value: React.ReactNode }[] = [
-    { label: "Company name", value: formation.proposedName },
-    { label: "Company number", value: formation.companyNumber ?? "Pending" },
-    { label: "Status", value: formation.status === "submitted" ? "Incorporation submitted" : "Registered" },
-    { label: "Registered office", value: office || "—" },
-    {
-      label: "Directors",
-      value: directors.length ? directors.map((d) => d.fullName).join(", ") : "—",
-    },
-    {
-      label: "Shareholders",
-      value: shareholders.length
-        ? shareholders.map((s) => `${s.fullName} (${s.shares} shares)`).join(", ")
-        : "—",
-    },
-    { label: "Share capital", value: formatMoney(formation.shareCapital ?? 0) },
-    {
-      label: "Business activities",
-      value: sic.length ? sic.map((c) => `${c} — ${sicLabel(c)}`).join("; ") : "—",
-    },
-  ];
-
-  return (
-    <Card>
-      <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="grid h-11 w-11 place-items-center rounded-lg bg-green-100 text-green-700">
-              <FileText className="h-5 w-5" />
-            </span>
-            <div>
-              <CardTitle>{formation.proposedName}</CardTitle>
-              <CardDescription>
-                {formation.companyNumber ? `Company no. ${formation.companyNumber}` : "Company details"}
-              </CardDescription>
-            </div>
-          </div>
-          <Badge tone="green">{formation.status === "submitted" ? "Submitted" : "Registered"}</Badge>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <dl className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-          {rows.map((r) => (
-            <div key={r.label} className="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-[180px_1fr]">
-              <dt className="text-sm font-medium text-slate-500">{r.label}</dt>
-              <dd className="text-sm text-slate-900">{r.value}</dd>
-            </div>
-          ))}
-        </dl>
       </CardContent>
     </Card>
   );

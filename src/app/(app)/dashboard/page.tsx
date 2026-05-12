@@ -14,29 +14,31 @@ export const metadata: Metadata = { title: "Dashboard" };
 export default async function DashboardPage() {
   const user = await requireUser();
 
-  const [formation, domainCount, conversationCount, expenseAgg, expenseCount] = await Promise.all([
-    prisma.companyFormation.findFirst({
-      where: { userId: user.id },
-      orderBy: { updatedAt: "desc" },
-    }),
-    prisma.domainPurchase.count({ where: { userId: user.id } }),
-    prisma.conversation.count({ where: { userId: user.id } }),
-    prisma.expense.aggregate({ where: { userId: user.id }, _sum: { amountPence: true } }),
-    prisma.expense.count({ where: { userId: user.id } }),
-  ]);
+  const [formationCount, draftCount, domainCount, conversationCount, expenseAgg, expenseCount] =
+    await Promise.all([
+      prisma.companyFormation.count({ where: { userId: user.id } }),
+      prisma.companyFormation.count({ where: { userId: user.id, status: "draft" } }),
+      prisma.domainPurchase.count({ where: { userId: user.id } }),
+      prisma.conversation.count({ where: { userId: user.id } }),
+      prisma.expense.aggregate({ where: { userId: user.id }, _sum: { amountPence: true } }),
+      prisma.expense.count({ where: { userId: user.id } }),
+    ]);
+
+  const submittedCount = formationCount - draftCount;
+  const companyLabel =
+    formationCount === 0
+      ? "Not started"
+      : draftCount > 0 && submittedCount === 0
+        ? `${draftCount} draft${draftCount > 1 ? "s" : ""}`
+        : draftCount > 0
+          ? `${submittedCount} submitted · ${draftCount} draft${draftCount > 1 ? "s" : ""}`
+          : `${submittedCount} compan${submittedCount > 1 ? "ies" : "y"}`;
 
   const stats: Record<string, { label: string; tone?: "neutral" | "brand" | "green" | "amber" }> = {
-    company: formation
-      ? {
-          label:
-            formation.status === "registered"
-              ? `Registered${formation.companyNumber ? ` · ${formation.companyNumber}` : ""}`
-              : formation.status === "submitted"
-                ? "Submitted"
-                : `Draft · step ${formation.currentStep + 1}`,
-          tone: formation.status === "registered" ? "green" : "amber",
-        }
-      : { label: "Not started", tone: "neutral" },
+    company: {
+      label: companyLabel,
+      tone: formationCount === 0 ? "neutral" : submittedCount > 0 ? "green" : "amber",
+    },
     domains: {
       label: domainCount === 0 ? "No domains yet" : `${domainCount} registered`,
       tone: domainCount === 0 ? "neutral" : "brand",

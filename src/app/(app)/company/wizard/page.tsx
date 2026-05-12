@@ -32,7 +32,7 @@ export default async function WizardPage({
   if (!id) redirect("/company");
   const formation = await prisma.companyFormation.findUnique({ where: { id } });
   if (!formation || formation.userId !== user.id) redirect("/company");
-  if (formation.status !== "draft") redirect("/company");
+  if (formation.status !== "draft") redirect(`/company/${formation.id}`);
 
   const requested = Number.parseInt(stepParam ?? "0", 10);
   const step = Math.max(0, Math.min(Number.isFinite(requested) ? requested : 0, formation.currentStep));

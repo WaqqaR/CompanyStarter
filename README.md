@@ -96,7 +96,7 @@ src/
     (auth)/            login, register, sign-in/up server actions
     (app)/             authenticated area (sidebar layout + requireUser)
       dashboard/       overview cards + per-module status
-      company/         formation overview + wizard/  (multi-step, server actions)
+      company/         list of formations · wizard/ (multi-step) · [id]/ (details)
       domains/         search + "your domains"
       assistant/       conversation list + [conversationId]/ chat (streams)
       expenses/        upload + list + [id]/ detail/edit

@@ -41,15 +41,17 @@ const fieldErrorsOf = (error: z.ZodError): Record<string, string> => {
 
 export async function startFormationAction() {
   const user = await requireUser();
-  const existing = await prisma.companyFormation.findFirst({
-    where: { userId: user.id, status: "draft" },
+  // Reuse an existing untouched draft so repeated clicks don't pile up empties.
+  const blankDraft = await prisma.companyFormation.findFirst({
+    where: { userId: user.id, status: "draft", proposedName: "", currentStep: 0 },
     orderBy: { updatedAt: "desc" },
   });
   const formation =
-    existing ??
+    blankDraft ??
     (await prisma.companyFormation.create({
       data: { userId: user.id, proposedName: "", currentStep: 0 },
     }));
+  revalidatePath("/company");
   redirect(`/company/wizard?id=${formation.id}&step=0`);
 }
 
@@ -300,6 +302,7 @@ export async function submitFormationAction(
     data: { status: "submitted", companyNumber, currentStep: STEP_COUNT - 1 },
   });
   revalidatePath("/company");
+  revalidatePath(`/company/${formationId}`);
   revalidatePath("/dashboard");
-  redirect(`/company?submitted=1`);
+  redirect(`/company/${formationId}?submitted=1`);
 }

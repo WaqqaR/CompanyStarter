@@ -2,7 +2,7 @@
 
 # CompanyStarter — project notes for Claude
 
-One-stop platform for UK contractors & small companies. Four modules: **company formation** (`/company` + wizard), **domains** (`/domains`), **AI assistant** (`/assistant`, streams from Claude), **expenses** (`/expenses`, receipt OCR via Claude vision). See `README.md` for the full picture.
+One-stop platform for UK contractors & small companies. Four modules: **company formation** (`/company` lists a user's formations; `/company/wizard?id=…` is the multi-step wizard; `/company/[id]` shows a submitted one — a user can have several), **domains** (`/domains`), **AI assistant** (`/assistant`, streams from Claude), **expenses** (`/expenses`, receipt OCR via Claude vision). See `README.md` for the full picture.
 
 ## Stack & conventions
 
