@@ -28,14 +28,18 @@ cp .env.example .env
 #   - set AUTH_SECRET to a long random string (or run: npx auth secret)
 #   - optionally set ANTHROPIC_API_KEY to enable the assistant + receipt OCR
 
-# 3. Set up the database (creates ./dev.db and applies migrations)
+# 3. Set up the database (creates ./dev.db, applies migrations, runs the seed)
 npx prisma migrate dev
+# (or, on an existing db, seed the demo account: npx prisma db seed)
 
 # 4. Run it
 npm run dev
 ```
 
-Open <http://localhost:3000>, click **Get started**, create an account, and you're in.
+Open <http://localhost:3000> and click **Get started** to create an account — or sign
+in with the seeded demo account **demo@companystarter.test** / **password123** (in
+development the login form is prefilled with it, so you just hit Sign in). Sessions
+last 30 days, so you stay signed in across restarts.
 
 ### Environment variables
 
@@ -60,8 +64,9 @@ See `.env.example`. The important ones:
 | `npm run build` / `npm start` | Production build / serve |
 | `npm run lint` | ESLint |
 | `npm run db:migrate` | `prisma migrate dev` |
+| `npm run db:seed` | Seed the demo account (`demo@companystarter.test` / `password123`) |
 | `npm run db:studio` | Open Prisma Studio |
-| `npm run db:reset` | Drop & recreate the dev database |
+| `npm run db:reset` | Drop & recreate the dev database (re-runs the seed) |
 | `npm run db:up` | Start the bundled Postgres container (see below) |
 
 ## Using PostgreSQL instead of SQLite

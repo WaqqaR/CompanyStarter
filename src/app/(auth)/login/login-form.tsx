@@ -5,7 +5,15 @@ import { loginAction, type AuthActionState } from "../actions";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 
-export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
+export function LoginForm({
+  callbackUrl,
+  prefillEmail = "",
+  prefillPassword = "",
+}: {
+  callbackUrl: string;
+  prefillEmail?: string;
+  prefillPassword?: string;
+}) {
   const [state, formAction, pending] = useActionState<AuthActionState, FormData>(
     loginAction,
     {},
@@ -26,6 +34,7 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
           type="email"
           autoComplete="email"
           required
+          defaultValue={prefillEmail}
           placeholder="you@company.co.uk"
         />
       </Field>
@@ -37,6 +46,7 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
           type="password"
           autoComplete="current-password"
           required
+          defaultValue={prefillPassword}
           placeholder="••••••••"
         />
       </Field>
@@ -44,6 +54,12 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
       <Button type="submit" className="w-full" disabled={pending}>
         {pending ? "Signing in…" : "Sign in"}
       </Button>
+
+      {prefillEmail && (
+        <p className="text-center text-xs text-slate-400">
+          Dev mode — demo account prefilled. Just hit Sign in.
+        </p>
+      )}
     </form>
   );
 }

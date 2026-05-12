@@ -20,6 +20,11 @@ export default async function LoginPage({
 
   if (await currentUser()) redirect(safeCallback);
 
+  // In development, prefill the seeded demo account so you don't keep typing it.
+  const isDev = process.env.NODE_ENV !== "production";
+  const prefillEmail = isDev ? "demo@companystarter.test" : "";
+  const prefillPassword = isDev ? "password123" : "";
+
   return (
     <Card>
       <CardHeader>
@@ -27,7 +32,11 @@ export default async function LoginPage({
         <CardDescription>Sign in to your CompanyStarter account.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <LoginForm callbackUrl={safeCallback} />
+        <LoginForm
+          callbackUrl={safeCallback}
+          prefillEmail={prefillEmail}
+          prefillPassword={prefillPassword}
+        />
         <p className="text-center text-sm text-slate-500">
           New here?{" "}
           <Link href="/register" className="font-medium text-brand-600 hover:underline">
