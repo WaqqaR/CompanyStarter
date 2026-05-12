@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:16
+    container_name: companystarter-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: companystarter
+      POSTGRES_PASSWORD: companystarter
+      POSTGRES_DB: companystarter
+    ports:
+      - "5432:5432"
+    volumes:
+      - companystarter-db-data:/var/lib/postgresql/data
+
+volumes:
+  companystarter-db-data:

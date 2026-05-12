@@ -1,0 +1,147 @@
+// CompanyStarter — Prisma schema
+//
+// Dev default: SQLite (zero setup — `prisma migrate dev` just works).
+// For production / a shared DB, switch `provider` to "postgresql" (a ready-made
+// docker-compose.yml is included) and point DATABASE_URL at it, then re-run
+// `prisma migrate dev`. The models below are written to be portable across both.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Users / auth
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  companyFormations CompanyFormation[]
+  domainPurchases   DomainPurchase[]
+  conversations     Conversation[]
+  expenses          Expense[]
+}
+
+// ---------------------------------------------------------------------------
+// Module 1 — Ltd company formation
+// ---------------------------------------------------------------------------
+
+model CompanyFormation {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  proposedName  String
+  nameAvailable Boolean?
+  status        String   @default("draft") // draft | submitted | registered
+  companyNumber String?
+  currentStep   Int      @default(0)
+
+  registeredOfficeLine1    String?
+  registeredOfficeLine2    String?
+  registeredOfficeCity     String?
+  registeredOfficePostcode String?
+
+  sicCodes     String  @default("") // comma-separated SIC codes
+  shareCapital Int?    // total nominal share capital in pence
+  directors    Json?   // [{ name, dob, address, occupation, ... }]
+  shareholders Json?   // [{ name, shares, sharePercentage }]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Module 2 — Domains
+// ---------------------------------------------------------------------------
+
+model DomainPurchase {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  domain     String
+  pricePence Int
+  currency   String @default("GBP")
+  years      Int    @default(1)
+  status     String @default("pending") // pending | registered | failed
+
+  createdAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Module 3 — AI assistant
+// ---------------------------------------------------------------------------
+
+model Conversation {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  title    String    @default("New conversation")
+  messages Message[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  role    String // user | assistant
+  content String
+
+  createdAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Module 4 — Expenses
+// ---------------------------------------------------------------------------
+
+model Expense {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  vendor      String?
+  description String?
+  category    String    @default("Uncategorised")
+  amountPence Int       @default(0) // gross total in pence
+  vatPence    Int?      // VAT amount in pence, if known
+  currency    String    @default("GBP")
+  date        DateTime?
+  status      String    @default("pending") // pending | reviewed
+  lineItems   Json?     // [{ description, quantity, amountPence }]
+  notes       String?
+
+  receipt Receipt?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Receipt {
+  id        String  @id @default(cuid())
+  expenseId String  @unique
+  expense   Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+
+  fileName      String
+  storedPath    String // path relative to the uploads dir
+  mimeType      String
+  sizeBytes     Int
+  rawExtraction Json? // full structured output returned by the OCR/vision step
+
+  createdAt DateTime @default(now())
+}

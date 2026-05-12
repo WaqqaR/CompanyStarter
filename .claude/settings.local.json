@@ -5,7 +5,23 @@
       "Bash(npx --version)",
       "Bash(npx --yes create-next-app@latest . --typescript --tailwind --eslint --app --src-dir --import-alias \"@/*\" --use-npm --turbopack --yes)",
       "Read(//d/Projects/**)",
-      "Bash(npx --yes create-next-app@latest companystarter-tmp --typescript --tailwind --eslint --app --src-dir --import-alias \"@/*\" --use-npm --turbopack --yes)"
+      "Bash(npx --yes create-next-app@latest companystarter-tmp --typescript --tailwind --eslint --app --src-dir --import-alias \"@/*\" --use-npm --turbopack --yes)",
+      "Bash(npm ls *)",
+      "Bash(npx prisma *)",
+      "Bash(npm install *)",
+      "Bash(docker --version)",
+      "Bash(echo \"exit: $?\")",
+      "Bash(npx tsc *)",
+      "Bash(npm run *)",
+      "Bash(npx next *)",
+      "Bash(PORT=3100 npm run dev)",
+      "Bash(echo \"started, pid $!\")",
+      "Bash(curl -s -o /dev/null -w '%{http_code}\\\\n' http://localhost:3100__TRACKED_VAR__)",
+      "Bash(rm -f .next-dev.log .tmp-cookies.txt)",
+      "Bash(find . -name \"*.db\" -not -path \"./node_modules/*\")",
+      "Bash(ls prisma/)",
+      "PowerShell(Get-NetTCPConnection *)",
+      "Bash(git add *)"
     ]
   }
 }
