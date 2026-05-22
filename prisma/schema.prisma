@@ -1,17 +1,20 @@
 // CompanyStarter — Prisma schema
 //
-// Dev default: SQLite (zero setup — `prisma migrate dev` just works).
-// For production / a shared DB, switch `provider` to "postgresql" (a ready-made
-// docker-compose.yml is included) and point DATABASE_URL at it, then re-run
-// `prisma migrate dev`. The models below are written to be portable across both.
+// Postgres everywhere — required for serverless (Vercel). Production uses Neon
+// (provisioned via the Vercel Marketplace). For local dev, run `npm run db:up`
+// for the bundled docker-compose Postgres, or point DATABASE_URL at a Neon
+// branch. After editing this file run `npx prisma migrate dev`.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Direct (non-pooled) connection used by `prisma migrate`. On Neon this is
+  // DATABASE_URL_UNPOOLED; the pooled DATABASE_URL goes through pgbouncer.
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
 // ---------------------------------------------------------------------------
